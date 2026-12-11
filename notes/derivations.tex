@@ -1,0 +1,83 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{hyperref}
+
+\graphicspath{{../figures/}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\un}{\mathbf{1}}
+\newcommand{\T}{{\mathsf T}}
+
+\title{Projet 4 --- Coude de conduite\\[2pt]\large Premières étapes : problème discret et cas 1D}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Le problème discret (2D)}
+
+\paragraph{Grille MAC.} Le carré est découpé en $N$ mailles de côté $h$. La pression $P_K$ et la densité $\rho_K$ sont constantes par maille. La vitesse $u_1$ est placée au milieu des faces verticales, $u_2$ au milieu des faces horizontales. Les vitesses normales au bord sont connues ($u=g$) : seules les vitesses des faces intérieures sont inconnues, regroupées dans $U$.
+
+\paragraph{Système de point selle.}
+\[
+\begin{pmatrix} A(\rho) & B^\T\\ B & 0\end{pmatrix}\begin{pmatrix}U\\P\end{pmatrix}=\begin{pmatrix}f\\g_h\end{pmatrix},
+\qquad A(\rho)=\mu L_h+D\big(\alpha_q(\rho)\big),
+\]
+\begin{itemize}[nosep]
+\item $L_h$ : laplacien à 5 points ; $D$ : diagonale, $D_{ff}=h^2\,\frac{\alpha_q(\rho_K)+\alpha_q(\rho_L)}{2}$, où $K$ et $L$ sont les deux mailles voisines de la face $f$ ;
+\item $B$ : divergence discrète ; $f$ et $g_h$ contiennent les vitesses connues au bord.
+\end{itemize}
+\textbf{Deux pièges :}
+\begin{itemize}[nosep]
+\item la pression n'est définie qu'à une constante près : on fixe $P$ dans une maille, ou on impose $\sum P_K=0$ ;
+\item il faut que le flux entrant soit égal au flux sortant, au niveau discret : $\sum_K g_{h,K}=0$.
+\end{itemize}
+
+\paragraph{Problème de conception.}
+\[
+\min_{\rho}\ \Phi_h(\rho)=\tfrac12U^\T A(\rho)U-f^\T U
+\quad\text{sur}\quad
+\Big\{\rho\in[0,1]^N,\ \sum_K\rho_K\le\gamma N\Big\},
+\]
+où $U=U(\rho)$ est la solution du système. $\Phi_h$ est l'énergie de l'écoulement, soit la moitié de la puissance dissipée.
+
+\section{Le gradient}
+
+Comme $U$ minimise l'énergie sous la contrainte $BU=g_h$ (principe du minimum, tâche 2), la recette du lagrangien donne un adjoint qui vaut $(0,-P)$. Il n'y a donc aucun système supplémentaire à résoudre :
+\[
+\boxed{\ \frac{\partial\Phi_h}{\partial\rho_K}=\frac12\,U^\T\frac{\partial A}{\partial\rho_K}\,U
+=\frac14\,\alpha_q'(\rho_K)\,h^2\sum_{f\text{ face de }K}U_f^2\ },
+\qquad \alpha_q'(\rho)=-\bar\alpha\,\frac{q(1+q)}{(q+\rho)^2}.
+\]
+Comme $\alpha_q'<0$, le gradient est négatif : ajouter du fluide fait toujours baisser la dissipation, et la contrainte de volume sera active à l'optimum.
+
+\section{Cas simple : canal plan en 1D}
+
+On fixe la section $y\in(0,1)$ d'un canal infini, et on impose le débit $\int_0^1u=Q$. L'écoulement est $u=(u(y),0)$, et Stokes--Brinkman devient
+\[
+-\mu u''+\alpha_q(\rho)u=G,\qquad u(0)=u(1)=0,
+\]
+où $G$ (la perte de charge) est le multiplicateur de la contrainte de débit. Avec $n$ mailles et $U_j$ au centre de la maille $j$, on retrouve \emph{le même système de point selle}, mais avec une seule contrainte :
+\[
+A=\tfrac{\mu}{h}T+h\,\mathrm{diag}\big(\alpha_q(\rho_j)\big),\qquad B=h\,(1,\dots,1),\qquad P=-G,
+\]
+où $T$ est la matrice $\mathrm{tridiag}(-1,2,-1)$ avec un $3$ aux deux coins (paroi à la distance $h/2$). Le gradient devient $\partial\Phi_h/\partial\rho_j=\frac12\,\alpha_q'(\rho_j)\,h\,U_j^2$.
+
+\paragraph{Résultats} (\texttt{simple1d/canal1d.py}).
+\begin{itemize}[nosep]
+\item \textbf{Validation} : pour $\rho\equiv1$, la solution exacte est l'écoulement de Poiseuille $u=6Q\,y(1-y)$, avec $G=12\mu Q$. L'erreur décroît en $O(h^2)$.
+\item \textbf{Test de Taylor} : $|j(\rho+t\delta)-j(\rho)-t\,\nabla j\cdot\delta|$ décroît en $t^2$. Le gradient est donc juste.
+\end{itemize}
+
+\begin{center}
+\includegraphics[width=0.47\textwidth]{canal1d_validation}\hfill
+\includegraphics[width=0.47\textwidth]{canal1d_taylor}
+\end{center}
+
+\end{document}
