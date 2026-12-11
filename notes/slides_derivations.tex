@@ -1,0 +1,447 @@
+\documentclass[11pt,aspectratio=169]{beamer}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,decorations.pathreplacing}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+
+\usetheme[block=fill,progressbar=frametitle,numbering=fraction]{metropolis}
+\definecolor{accent}{HTML}{257DE0}
+\definecolor{accent2}{HTML}{E07B25}
+\setbeamercolor{progress bar}{fg=accent}
+\setbeamercolor{alerted text}{fg=accent!85!black}
+\setbeamercolor{block title}{bg=accent!15,fg=black}
+\setbeamercolor{block body}{bg=accent!5}
+
+\graphicspath{{../figures/}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\un}{\mathbf{1}}
+\newcommand{\tr}{{\mathsf T}}
+\newcommand{\legline}[1]{\tikz[baseline=-0.6ex]\draw[#1] (0,0) -- (0.45,0);}
+
+\title{Projet 4 --- Coude de conduite}
+\subtitle{Premières étapes : problème discret, gradient et cas 1D}
+\date{}
+\author{}
+
+\begin{document}
+
+\maketitle
+
+\begin{frame}{Plan}
+  \tableofcontents
+\end{frame}
+
+% ======================================================================
+\section{Le problème}
+
+\begin{frame}{Le modèle continu}
+\textbf{Stokes--Brinkman} dans le carré $\Omega$ :
+\[
+-\mu\Delta u+\alpha_q(\rho)\,u+\nabla p=0,\quad \operatorname{div}u=0\ \text{ dans }\Omega,\qquad u=g \text{ sur }\partial\Omega .
+\]
+\vspace{-4pt}
+\begin{columns}[c,onlytextwidth]
+\column{0.6\textwidth}
+\begin{itemize}
+\item $\rho(x)\in[0,1]$ : $\rho=1$ fluide, $\rho=0$ solide ;\\
+      volume limité : $\int_\Omega\rho\le\gamma|\Omega|$.
+\item $g$ parabolique sur les ouvertures, nul ailleurs,\\
+      avec $\int_{\partial\Omega}g\cdot n=0$.
+\item Perméabilité inverse
+      $\alpha_q(\rho)=\bar\alpha\,\dfrac{q\,(1-\rho)}{q+\rho}$ :\\
+      décroissante, convexe, $\alpha_q(0)=\bar\alpha$, $\alpha_q(1)=0$.
+\end{itemize}
+\column{0.37\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=5.4cm,height=3.6cm,
+  xlabel={$\rho$}, ylabel={$\alpha_q(\rho)/\bar\alpha$},
+  domain=0:1, samples=200, xmin=0, xmax=1, ymin=0, ymax=1,
+  tick label style={font=\scriptsize}, label style={font=\small}]
+\addplot[accent,very thick] {0.01*(1-x)/(0.01+x)};
+\addplot[accent2,very thick] {0.1*(1-x)/(0.1+x)};
+\addplot[black!55,very thick] {1*(1-x)/(1+x)};
+\addplot[black,dashed] {1-x};
+\end{axis}
+\end{tikzpicture}\\[-2pt]
+{\tiny
+\begin{tabular}{@{}ll@{}}
+\legline{accent,very thick}\,$q=0{,}01$ & \legline{accent2,very thick}\,$q=0{,}1$\\
+\legline{black!55,very thick}\,$q=1$ & \legline{black,dashed}\,$q\to\infty$
+\end{tabular}}
+\end{columns}
+\smallskip
+\textbf{Principe du minimum :} $u$ minimise
+$E(\rho,v)=\tfrac12\int_\Omega\big(\mu|\nabla v|^2+\alpha_q(\rho)|v|^2\big)$
+parmi les champs $v$ à divergence nulle, égaux à $g$ au bord.
+\end{frame}
+
+% ======================================================================
+\section{Le problème discret (2D)}
+
+\begin{frame}{Grille MAC}
+\begin{columns}[c,onlytextwidth]
+\column{0.45\textwidth}
+\centering
+\begin{tikzpicture}[x=1.25cm,y=1.25cm,
+  pr/.style={circle,fill=black,inner sep=1.1pt},
+  vel/.style={-{Stealth[length=3.5pt]},semithick,accent},
+  velb/.style={-{Stealth[length=3.5pt]},semithick,black!40}]
+  \fill[accent!12] (1,1) rectangle (2,2);
+  \fill[accent2!15] (2,1) rectangle (3,2);
+  \draw[black!30] (0,0) grid (3,3);
+  \foreach \k in {0,1,2,3} {
+    \draw[black!30,densely dotted] (3,\k) -- (3.35,\k);
+    \draw[black!30,densely dotted] (\k,3) -- (\k,3.35);
+  }
+  \draw[very thick] (0,3.35) -- (0,0) -- (3.35,0);
+  \foreach \i in {0,1,2} \foreach \j in {0,1,2} \node[pr] at (\i+.5,\j+.5) {};
+  \foreach \j in {0,1,2} {
+    \draw[velb] (-0.17,\j+.5) -- (0.17,\j+.5);
+    \foreach \i in {1,2,3} \draw[vel] (\i-0.17,\j+.5) -- (\i+0.17,\j+.5);
+  }
+  \foreach \i in {0,1,2} {
+    \draw[velb] (\i+.5,-0.17) -- (\i+.5,0.17);
+    \foreach \j in {1,2,3} \draw[vel] (\i+.5,\j-0.17) -- (\i+.5,\j+0.17);
+  }
+  \node[font=\small] at (1.2,1.8) {$K$};
+  \node[font=\small] at (2.8,1.8) {$L$};
+  \node[font=\scriptsize] at (2.12,1.72) {$f$};
+  \node[font=\scriptsize] at (1.5,1.25) {$P_K,\rho_K$};
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt}]
+    (1,-0.25) -- (2,-0.25) node[midway,below=4pt,font=\small] {$h$};
+\end{tikzpicture}
+
+\column{0.52\textwidth}
+\begin{itemize}
+\item $N$ mailles carrées de côté $h$.
+\item $P_K$ et $\rho_K$ constants par maille ($\bullet$ au centre).
+\item {\color{accent}$u_1$} au milieu des faces verticales,\\
+      {\color{accent}$u_2$} au milieu des faces horizontales.
+\item Vitesses normales au bord {\color{black!50}connues} : $u=g$.
+\item Inconnues : $U$ = vitesses des faces \alert{intérieures}, et $P$.
+\end{itemize}
+\medskip
+Grille $60\times60$ : $7080$ vitesses et $3600$ pressions inconnues.
+\end{columns}
+\end{frame}
+
+\begin{frame}{Système de point selle}
+\[
+\begin{pmatrix} A(\rho) & B^\tr\\ B & 0\end{pmatrix}\begin{pmatrix}U\\P\end{pmatrix}=\begin{pmatrix}f\\g_h\end{pmatrix},
+\qquad A(\rho)=\mu L_h+D\big(\alpha_q(\rho)\big)
+\]
+\begin{columns}[c,onlytextwidth]
+\column{0.6\textwidth}
+Chaque équation est intégrée sur un volume de contrôle de côté $h$ :
+\begin{itemize}
+\item $L_h$ : laplacien à 5 points, $(L_hU)_f=4U_f-\sum_{g\sim f}U_g$ ;
+\item $D$ : diagonale, $D_{ff}=h^2\,\dfrac{\alpha_q(\rho_K)+\alpha_q(\rho_L)}{2}$ ;
+\item $B$ : divergence discrète, $(BU)_K$ = flux sortant de $K$ ;
+\item $f$, $g_h$ : vitesses connues au bord.
+\end{itemize}
+$L_h$ symétrique définie positive, $D\ge0$ $\Rightarrow$ \alert{$A(\rho)$ SDP}.
+
+\column{0.37\textwidth}
+\centering
+\begin{tikzpicture}[x=1.5cm,y=1.5cm]
+  \fill[accent!12] (0,0) rectangle (1,1);
+  \fill[accent2!15] (1,0) rectangle (2,1);
+  \fill[black!12] (0.5,0) rectangle (1.5,1);
+  \draw[black!40] (0,0) grid (2,1);
+  \draw[thick,densely dashed] (0.5,0) rectangle (1.5,1);
+  \draw[-{Stealth[length=4pt]},thick,accent] (0.85,0.5) -- (1.15,0.5);
+  \node[font=\small] at (0.2,0.82) {$K$};
+  \node[font=\small] at (1.8,0.82) {$L$};
+  \node[font=\scriptsize] at (1,0.68) {$U_f$};
+  \node[font=\scriptsize] at (0.5,-0.3) {$\tfrac{h^2}{2}\alpha_q(\rho_K)$};
+  \node[font=\scriptsize] at (1.5,-0.3) {$\tfrac{h^2}{2}\alpha_q(\rho_L)$};
+\end{tikzpicture}
+
+{\scriptsize volume de contrôle de $f$ (gris) :\\ moitié dans $K$, moitié dans $L$}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Deux pièges}
+$(B^\tr P)_f=\pm h\,(P_K-P_L)$ : \quad $B^\tr P=0 \iff P$ constant, \quad donc $\ker B^\tr=\operatorname{Vect}(\un)$.
+
+\begin{block}{1. La pression n'est définie qu'à une constante près}
+On fixe $P$ dans une maille ($P_{K_0}=0$), ou on impose $\sum_K P_K=0$.
+\end{block}
+
+\begin{block}{2. Le flux entrant doit égaler le flux sortant, au niveau discret}
+$\operatorname{Im}B=(\ker B^\tr)^\perp$ : \quad $BU=g_h$ a une solution $\iff \sum_K g_{h,K}=0$.\\[2pt]
+{\small $\sum_K(BU)_K$ = flux total à travers $\partial\Omega$ : c'est la condition $\int_{\partial\Omega}g\cdot n=0$, mais pour les profils échantillonnés aux faces.}
+\end{block}
+
+Une fois la constante fixée : $A$ SDP et $B$ surjective $\Rightarrow$ la matrice du système est inversible.\\
+{\small ($AU+B^\tr P=0,\ BU=0 \Rightarrow U^\tr AU=-(BU)^\tr P=0 \Rightarrow U=0 \Rightarrow B^\tr P=0 \Rightarrow P=0$.)}
+\end{frame}
+
+\begin{frame}{Principe du minimum discret}
+\begin{block}{Proposition}
+$U$ minimise $J_\rho(V)=\tfrac12V^\tr A(\rho)V-f^\tr V$ sous la contrainte $BV=g_h$,\\
+et $P$ est le multiplicateur de cette contrainte.
+\end{block}
+\textbf{Preuve.} Soit $V=U+W$ avec $BW=0$. Comme $AU-f=-B^\tr P$ :
+\[
+J_\rho(U+W)=J_\rho(U)+\underbrace{(AU-f)^\tr W}_{=\,-P^\tr BW\,=\,0}+\tfrac12W^\tr AW
+\;\ge\;J_\rho(U),
+\]
+avec égalité si et seulement si $W=0$ ($A$ SDP).
+
+\textbf{Multiplicateur.} $\mathcal L(V,\Lambda)=J_\rho(V)+\Lambda^\tr(BV-g_h)$ :
+\[
+\nabla_V\mathcal L=AV-f+B^\tr\Lambda=0,\qquad \nabla_\Lambda\mathcal L=BV-g_h=0,
+\]
+c'est exactement le système de point selle, avec $\Lambda=P$.
+\end{frame}
+
+\begin{frame}{Problème de conception}
+\[
+\min_{\rho\in\mathcal A_h}\ \Phi_h(\rho)=\tfrac12\,U^\tr A(\rho)\,U-f^\tr U,
+\qquad
+\mathcal A_h=\Big\{\rho\in[0,1]^N,\ \sum_K\rho_K\le\gamma N\Big\},
+\]
+où $U=U(\rho)$ est la solution du système de point selle.
+
+\begin{itemize}
+\item Par le principe du minimum : \quad
+$\displaystyle \Phi_h(\rho)=\min_{BV=g_h}J_\rho(V)$ \quad : on minimise \alert{deux fois}.
+\item $\Phi_h$ est l'énergie de l'écoulement (à une constante près, fixée par $g$),\\
+soit la \alert{moitié de la puissance dissipée} :
+\[
+\int_\Omega\big(\mu|\nabla u|^2+\alpha_q(\rho)|u|^2\big)=2\,E\big(\rho,u\big).
+\]
+\item Le terme $-f^\tr U$ vient du couplage, par $L_h$, entre $U$ et les vitesses imposées au bord.
+\end{itemize}
+\end{frame}
+
+% ======================================================================
+\section{Le gradient}
+
+\begin{frame}{Gradient par le lagrangien}
+État $x=(U,P)$, équation $e(x,\rho)=M(\rho)\,x-b=0$, critère $I(x,\rho)=\tfrac12U^\tr AU-f^\tr U$.
+\[
+\mathcal L(\rho,x,\Lambda)=I(x,\rho)-\Lambda\cdot e(x,\rho),\qquad \Lambda=(\Lambda_U,\Lambda_P).
+\]
+\textbf{Adjoint} ($M$ symétrique) : \ $M\Lambda=\nabla_xI=(AU-f,\ 0)=(-B^\tr P,\ 0)$ \ par l'équation d'état :
+\[
+\begin{cases}A\Lambda_U+B^\tr\Lambda_P=-B^\tr P\\ B\Lambda_U=0\end{cases}
+\qquad\Longrightarrow\qquad
+\boxed{\ \Lambda=(0,\,-P)\ }
+\]
+\alert{Aucun système supplémentaire à résoudre.}
+
+\textbf{Gradient.} $\nabla j=\nabla_\rho I-(\partial_\rho e)^\tr\Lambda$, avec $\partial_{\rho_K}e=\big(\tfrac{\partial A}{\partial\rho_K}U,\ 0\big)$ ; comme $\Lambda_U=0$ :
+\[
+\frac{\partial\Phi_h}{\partial\rho_K}=\frac12\,U^\tr\frac{\partial A}{\partial\rho_K}\,U .
+\]
+\end{frame}
+
+\begin{frame}{Calcul de $\partial A/\partial\rho_K$}
+\begin{columns}[c,onlytextwidth]
+\column{0.7\textwidth}
+\begin{itemize}
+\item $L_h$ ne dépend pas de $\rho$ : seule $D$ varie.
+\item $D_{ff}=\tfrac{h^2}{2}\big(\alpha_q(\rho_K)+\alpha_q(\rho_L)\big)$ dépend de $\rho_K$ ssi $f$ est une face de $K$,
+et alors $\dfrac{\partial D_{ff}}{\partial\rho_K}=\dfrac{h^2}{2}\,\alpha_q'(\rho_K)$.
+\end{itemize}
+\column{0.26\textwidth}
+\centering
+\begin{tikzpicture}[x=1.1cm,y=1.1cm]
+  \fill[accent!12] (0,0) rectangle (1,1);
+  \draw[thick] (0,0) rectangle (1,1);
+  \draw[-{Stealth[length=4pt]},thick,accent] (-0.15,0.5) -- (0.15,0.5);
+  \draw[-{Stealth[length=4pt]},thick,accent] (0.85,0.5) -- (1.15,0.5);
+  \draw[-{Stealth[length=4pt]},thick,accent] (0.5,-0.15) -- (0.5,0.15);
+  \draw[-{Stealth[length=4pt]},thick,accent] (0.5,0.85) -- (0.5,1.15);
+  \node at (0.5,0.5) {$K$};
+\end{tikzpicture}\\
+{\scriptsize les 4 faces de $K$}
+\end{columns}
+\begin{block}{Gradient}
+\[
+\frac{\partial\Phi_h}{\partial\rho_K}=\frac12\,U^\tr\frac{\partial A}{\partial\rho_K}\,U
+=\frac14\,\alpha_q'(\rho_K)\,h^2\sum_{f\text{ face de }K}U_f^2,
+\qquad \alpha_q'(\rho)=-\bar\alpha\,\frac{q(1+q)}{(q+\rho)^2}.
+\]
+\end{block}
+{\small
+\begin{itemize}
+\item $\tfrac14=\tfrac12\times\tfrac12$ : le $\tfrac12$ du critère et la moyenne des deux mailles voisines de $f$.
+\item Les faces du bord ne portent pas d'inconnue : elles n'entrent pas dans la somme.
+\item $\tfrac{h^2}{2}\sum_fU_f^2\approx\int_K|u|^2$ : c'est la densité continue $\tfrac12\alpha_q'(\rho)|u|^2$ intégrée sur $K$.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}{Lecture du résultat}
+\textbf{Pourquoi l'adjoint est trivial.} En différentiant directement :
+\[
+d\Phi_h=\tfrac12U^\tr dA\,U+(AU-f)^\tr dU=\tfrac12U^\tr dA\,U-P^\tr\underbrace{B\,dU}_{=\,0}.
+\]
+$U$ minimise déjà $J_\rho$ sur $\{BV=g_h\}$ : sa variation ne compte pas (théorème de l'enveloppe).
+
+\textbf{Signe.} $\alpha_q'<0$ $\Rightarrow$ $\partial\Phi_h/\partial\rho_K\le0$ : ajouter du fluide fait toujours baisser la dissipation.
+\alert{La contrainte de volume est active} à l'optimum : $\sum_K\rho_K=\gamma N$.
+
+\textbf{Coût d'un gradient} :\quad
+{\small
+\begin{tabular}{lcc}
+\toprule
+méthode & systèmes à résoudre & grille $60\times60$ \\
+\midrule
+sensibilités & $N$ & $3600$ \\
+état adjoint (cas général) & $1$ & $1$ \\
+ici : $\Lambda=(0,-P)$ connu & $0$ & $0$ \\
+\bottomrule
+\end{tabular}}
+\end{frame}
+
+% ======================================================================
+\section{Cas simple : canal plan en 1D}
+
+\begin{frame}{Réduction à une dimension}
+\begin{columns}[c,onlytextwidth]
+\column{0.56\textwidth}
+Canal infini, section $y\in(0,1)$, $u=(u(y),0)$ :
+\begin{itemize}
+\item $\operatorname{div}u=\partial_xu=0$ : automatique ;
+\item équation en $y$ : $\partial_yp=0$, donc $p=p(x)$ ;
+\item équation en $x$ : $p'(x)=\mu u''-\alpha_q u$ ne dépend que de $y$ : c'est une constante $-G$.
+\end{itemize}
+\column{0.4\textwidth}
+\centering
+\begin{tikzpicture}[x=0.9cm,y=1.5cm]
+  \fill[black!15] (0,-0.09) rectangle (5,0);
+  \fill[black!15] (0,1) rectangle (5,1.09);
+  \draw[thick] (0,0) -- (5,0) (0,1) -- (5,1);
+  \draw[black!40] (1.2,0) -- (1.2,1);
+  \draw[accent,very thick,domain=0:1,samples=50] plot ({1.2+6.4*\x*(1-\x)},{\x});
+  \foreach \yy in {0.15,0.3,0.5,0.7,0.85}
+    \draw[-{Stealth[length=3pt]},accent] (1.2,\yy) -- ({1.2+6.4*\yy*(1-\yy)-0.04},\yy);
+  \draw[-{Stealth[length=4pt]}] (-0.35,0) -- (-0.35,1.25) node[left] {$y$};
+  \node[left,font=\scriptsize] at (-0.35,0) {$0$};
+  \node[left,font=\scriptsize] at (-0.35,1) {$1$};
+  \node[font=\small] at (4.1,0.5) {$-\partial_xp=G$};
+  \node[font=\small,accent] at (3.5,0.15) {$u(y)$};
+\end{tikzpicture}
+\end{columns}
+\begin{block}{Problème 1D}
+\[
+-\mu u''+\alpha_q(\rho)\,u=G,\qquad u(0)=u(1)=0,\qquad \int_0^1u\,dy=Q .
+\]
+\end{block}
+$G$ (perte de charge) = \alert{multiplicateur du débit} : $u$ minimise $\tfrac12\int_0^1(\mu u'^2+\alpha_qu^2)$ sous $\int_0^1u=Q$.
+\end{frame}
+
+\begin{frame}{Discrétisation : le même système de point selle}
+$n$ mailles de taille $h=1/n$, $U_j\approx u(y_j)$ au centre $y_j=(j-\tfrac12)h$ :
+\[
+\begin{pmatrix} A & B^\tr\\ B & 0\end{pmatrix}\begin{pmatrix}U\\P\end{pmatrix}=\begin{pmatrix}0\\Q\end{pmatrix},
+\qquad A=\tfrac{\mu}{h}\,T+h\,\operatorname{diag}\big(\alpha_q(\rho_j)\big),\qquad B=h\,(1,\dots,1),
+\]
+et $P=-G$.
+\begin{columns}[c,onlytextwidth]
+\column{0.42\textwidth}
+\[
+T=\begin{pmatrix}3&-1\\-1&2&-1\\&\ddots&\ddots&\ddots\\&&-1&3\end{pmatrix}
+\]
+\column{0.56\textwidth}
+\centering
+\begin{tikzpicture}[x=1.05cm]
+  \draw (0,0) -- (3,0); \draw[densely dotted] (3,0) -- (4,0); \draw (4,0) -- (5,0);
+  \foreach \k in {1,2,3,4} \draw (\k,-0.1) -- (\k,0.1);
+  \draw[very thick] (0,-0.3) -- (0,0.3);
+  \draw[very thick] (5,-0.3) -- (5,0.3);
+  \foreach \k/\l in {0.5/1,1.5/2,2.5/3} \node[circle,fill=accent,inner sep=1.5pt,label={above:$U_\l$}] at (\k,0) {};
+  \node[circle,fill=accent,inner sep=1.5pt,label={above:$U_n$}] at (4.5,0) {};
+  \node[circle,draw=black!50,inner sep=1.5pt,label={[black!60,font=\scriptsize]left:$U_0=-U_1$}] at (-0.5,0) {};
+  \draw[decorate,decoration={brace,mirror,amplitude=3pt}] (0,-0.2) -- (0.5,-0.2) node[midway,below=3pt,font=\scriptsize] {$h/2$};
+\end{tikzpicture}\\[2pt]
+{\scriptsize paroi $u=0$ à distance $h/2$ de $U_1$ : maille fantôme $U_0=-U_1$, d'où le $3$.}
+\end{columns}
+\medskip
+\alert{Une seule contrainte} (le débit) : $P$ est unique et tout $Q$ est admissible, plus de piège.
+\end{frame}
+
+\begin{frame}{Gradient et puissance}
+\textbf{Gradient.} $U_j$ est au centre de la maille $j$ : pas de moyenne aux faces.
+\[
+\frac{\partial A}{\partial\rho_j}=h\,\alpha_q'(\rho_j)\,e_je_j^\tr
+\qquad\Longrightarrow\qquad
+\boxed{\ \frac{\partial\Phi_h}{\partial\rho_j}=\frac12\,\alpha_q'(\rho_j)\,h\,U_j^2\ }
+\]
+
+\textbf{Puissance de pompage.} Avec $AU=-B^\tr P$ et $BU=Q$ :
+\[
+2\,\Phi_h=U^\tr AU=-(BU)^\tr P=Q\,G_h .
+\]
+Puissance dissipée = débit $\times$ perte de charge, comme dans le continu :
+$\int_0^1(\mu u'^2+\alpha_qu^2)=QG$.
+
+\medskip
+{\small Vérifié numériquement : $2\Phi_h=QG_h$ à la précision machine.}
+\end{frame}
+
+\begin{frame}{Validation : écoulement de Poiseuille}
+$\rho\equiv1$ : $\alpha_q=0$, $-\mu u''=G$, d'où \ $u(y)=6Q\,y(1-y)$ \ et \ $G=12\,\mu Q$.
+\medskip
+\begin{columns}[c,onlytextwidth]
+\column{0.52\textwidth}
+La solution discrète se calcule exactement :
+\begin{gather*}
+U_j=\frac{6Q}{1+2h^2}\Big(y_j(1-y_j)+\frac{h^2}{4}\Big),\\
+G_h=\frac{12\,\mu Q}{1+2h^2}.
+\end{gather*}
+Erreur relative $\le h^2/(1+2h^2)$ : \alert{ordre 2}.\\[2pt]
+{\small Le schéma est exact sur les paraboles à l'intérieur : l'erreur vient de la paroi et de la quadrature du débit.}
+\column{0.45\textwidth}
+\centering
+\includegraphics[width=\textwidth]{canal1d_validation}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Test de Taylor}
+\[
+r(t)=\big|j(\rho+t\delta)-j(\rho)-t\,\nabla j\cdot\delta\big|
+=\tfrac{t^2}{2}\big|\delta^\tr\nabla^2j\,\delta\big|+O(t^3).
+\]
+\begin{columns}[c,onlytextwidth]
+\column{0.52\textwidth}
+\begin{itemize}
+\item gradient juste : $r(t)=O(t^2)$, \alert{pente 2} ;
+\item gradient faux $\tilde g$ :\\ $r(t)\approx t\,|(\tilde g-\nabla j)\cdot\delta|$, pente 1 ;
+\item palier vers $10^{-13}$ : arrondi sur $j\approx44$.
+\end{itemize}
+\medskip
+{\small $n=100$, $q=0{,}1$, $\rho$ et $\delta$ aléatoires.\\
+Avec un gradient faux de $1\,\%$, la pente tombe à $1$ dès $t\approx10^{-4}$.}
+\column{0.45\textwidth}
+\centering
+\includegraphics[width=\textwidth]{canal1d_taylor}
+\end{columns}
+\end{frame}
+
+% ======================================================================
+\begin{frame}{Bilan}
+\begin{itemize}
+\item \textbf{Problème discret.} Système de point selle, $A(\rho)$ SDP.
+Deux pièges : la constante de pression et la compatibilité discrète des flux.
+\item \textbf{Principe du minimum.} $U$ minimise l'énergie sous $BU=g_h$, $P$ est le multiplicateur.
+\item \textbf{Gradient.} Sans résolution supplémentaire :
+\[
+\frac{\partial\Phi_h}{\partial\rho_K}=\frac14\,\alpha_q'(\rho_K)\,h^2\sum_{f\text{ face de }K}U_f^2\ \le 0 .
+\]
+\item \textbf{Cas 1D.} Même structure, avec une seule contrainte (le débit).
+Validé sur Poiseuille (ordre 2) ; gradient vérifié par le test de Taylor (pente 2).
+\end{itemize}
+\end{frame}
+
+\end{document}
